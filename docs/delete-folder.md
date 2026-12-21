@@ -181,8 +181,9 @@ uv run imap-cleanup delete-folder --mailbox "Old Projects" --recursive --execute
 
 <!-- doc-example:end delete-folder-recursive-execute-command -->
 
-`--skip-trash` expunges messages before deleting each mailbox. The email provider controls
-whether they are routed to Trash.
+`--skip-trash` expunges messages before deleting each mailbox, and refuses to run when `INBOX` is
+targeted. The email provider controls whether they are routed to Trash. If a run fails partway,
+messages may already be expunged and some folders already deleted.
 
 <!-- doc-example:start delete-folder-skip-trash-command -->
 
@@ -262,7 +263,7 @@ Recursive totals add up per-mailbox sizes when every affected mailbox returns a 
 - Non-selectable parents are not deleted; with `--recursive`, selectable descendants under that parent can still be deleted.
 - Dry-run mode opens affected mailboxes read-only, searches `ALL`, and fetches a sample of message headers with `BODY.PEEK`; it does not delete anything unless `--execute` is also passed.
 - `--sample-limit` is a report-wide cap for recursive runs, so the first affected mailboxes may use the available slots.
-- The `rfc822-size` fallback is used for dry runs only. Execute mode without a prior dry run avoids opening the target mailbox before `DELETE`; run a dry run first when you need fallback size totals on servers without `STATUS=SIZE`.
+- The `rfc822-size` fallback is used for dry runs only. Execute mode without `--skip-trash` and without a prior dry run avoids opening the target mailbox before `DELETE`; run a dry run first when you need fallback size totals on servers without `STATUS=SIZE`.
 - `rfc822-size` is the encoded message size, so attachment-heavy mailboxes can report larger than the original attachment files.
 - Gmail-style labels are not normal folders. Deleting a label/mailbox may not remove the underlying message when the same message also has other labels.
 

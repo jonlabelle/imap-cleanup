@@ -2,9 +2,12 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
 from imap_cleanup.imap_client import (
     DeletionOptions,
     FolderDeletionOptions,
+    ImapOperationError,
     collect_account_report,
     collect_deletion_report,
     collect_folder_deletion_report,
@@ -380,7 +383,18 @@ def test_delete_skip_trash_refuses_folder_expunge_without_opt_in() -> None:
         assert "--allow-folder-expunge" in str(exc)
     else:
         raise AssertionError("expected unsafe expunge refusal")
-    assert not any(call == "STORE" for call, _ in client.calls)
+    assert not any(call == "uid" and args[0] == "STORE" for call, args in client.calls)
+
+
+def test_delete_skip_trash_warns_for_uid_selection() -> None:
+    client = FakeImapConnection(capabilities=b"IMAP4rev1 UIDPLUS")
+
+    report = collect_deletion_report(
+        client,
+        DeletionOptions(mailbox="Archive", uids=[101], execute=True, skip_trash=True),
+    )
+
+    assert "The email provider may still route expunged messages to Trash." in report.warnings
 
 
 def test_delete_execute_allows_folder_expunge_with_opt_in() -> None:
@@ -492,6 +506,31 @@ def test_delete_folder_skip_trash_expunges_before_delete() -> None:
     assert uid_commands.index("STORE") < uid_commands.index("EXPUNGE")
     assert uid_commands.index("EXPUNGE") < calls.index("close")
     assert calls.index("close") < calls.index("delete")
+
+
+@pytest.mark.parametrize("recursive", [False, True])
+def test_delete_folder_skip_trash_refuses_inbox_before_modifying(recursive: bool) -> None:
+    client = FakeImapConnection(
+        capabilities=b"IMAP4rev1 UIDPLUS",
+        list_data=[
+            b'(\\HasChildren) "/" "INBOX"',
+            b'(\\HasNoChildren) "/" "INBOX/Old"',
+        ],
+    )
+
+    with pytest.raises(ImapOperationError, match="INBOX"):
+        collect_folder_deletion_report(
+            client,
+            FolderDeletionOptions(
+                mailbox="inbox",
+                execute=True,
+                recursive=recursive,
+                skip_trash=True,
+            ),
+        )
+
+    assert not any(call in {"select", "delete", "close", "expunge"} for call, _ in client.calls)
+    assert not any(call == "uid" and args[0] in {"STORE", "EXPUNGE"} for call, args in client.calls)
 
 
 def test_delete_folder_skip_trash_uses_folder_expunge_without_uidplus() -> None:

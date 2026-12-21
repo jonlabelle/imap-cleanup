@@ -250,6 +250,9 @@ def collect_deletion_report(client: ImapConnection, options: DeletionOptions) ->
                     f" {len(affected_uids):,} affected messages."
                 )
 
+    if options.skip_trash:
+        warnings.append("The email provider may still route expunged messages to Trash.")
+
     marked_deleted_messages = 0
     expunged_messages = 0
     expunge_method: ExpungeMethod = "none"
@@ -290,6 +293,8 @@ def collect_folder_deletion_report(
     options: FolderDeletionOptions,
 ) -> FolderDeletionReport:
     capabilities = _read_capabilities(client)
+    if options.execute and options.skip_trash and options.mailbox.upper() == "INBOX":
+        raise _skip_trash_inbox_error()
     mailboxes, warnings = _folder_deletion_mailboxes(client, options)
     supports_status_size = "STATUS=SIZE" in capabilities
     mode: DeletionMode = "execute" if options.execute else "dry-run"
@@ -314,6 +319,8 @@ def collect_folder_deletion_report(
     warnings = _folder_deletion_warnings(options) + warnings
 
     if options.execute:
+        if options.skip_trash and any(mailbox.upper() == "INBOX" for mailbox in mailboxes):
+            raise _skip_trash_inbox_error()
         for mailbox in reversed(mailboxes):
             mailbox_arg = quote_mailbox(mailbox)
             if options.skip_trash:
@@ -724,6 +731,12 @@ def _filter_uids_by_size(
     return matched
 
 
+def _skip_trash_inbox_error() -> ImapOperationError:
+    return ImapOperationError(
+        "refusing --skip-trash: INBOX cannot be deleted, so it would only be emptied"
+    )
+
+
 def _deletion_warnings(
     options: DeletionOptions,
     searched_uids: list[int],
@@ -732,8 +745,6 @@ def _deletion_warnings(
     warnings: list[str] = []
     if (options.expunge or options.skip_trash) and not options.execute:
         warnings.append("Dry run only; no messages will be marked deleted or expunged.")
-    if options.skip_trash:
-        warnings.append("The email provider may still route expunged messages to Trash.")
     missing_sizes = len(searched_uids) - len(sizes)
     if missing_sizes > 0:
         warnings.append(f"{missing_sizes:,} searched message(s) did not return RFC822.SIZE.")
