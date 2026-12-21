@@ -110,6 +110,7 @@ def test_delete_command_parses_selectors() -> None:
             "--sample-limit",
             "3",
             "--execute",
+            "--skip-trash",
         ]
     )
 
@@ -120,6 +121,7 @@ def test_delete_command_parses_selectors() -> None:
     assert args.limit == 10
     assert args.sample_limit == 3
     assert args.execute is True
+    assert args.skip_trash is True
 
 
 def test_delete_folder_command_parses_execution_flags() -> None:
@@ -135,6 +137,7 @@ def test_delete_folder_command_parses_execution_flags() -> None:
             "--mailbox",
             "Old Projects",
             "--execute",
+            "--skip-trash",
             "--recursive",
             "--sample-limit",
             "4",
@@ -146,6 +149,7 @@ def test_delete_folder_command_parses_execution_flags() -> None:
     assert args.command == "delete-folder"
     assert args.mailbox == "Old Projects"
     assert args.execute is True
+    assert args.skip_trash is True
     assert args.recursive is True
     assert args.sample_limit == 4
     assert args.format == "json"
@@ -177,6 +181,23 @@ def test_delete_command_parses_uid_selector() -> None:
     assert args.uids == [101, 202]
     assert args.execute is True
     assert args.format == "json"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["delete", "--mailbox", "Archive", "--all"],
+        ["delete-folder", "--mailbox", "Archive"],
+    ],
+)
+def test_skip_trash_requires_execute(
+    command: list[str],
+    capsys: CaptureFixture[str],
+) -> None:
+    exit_code = cli.main([*command[:1], *_CONNECTION_ARGS, *command[1:], "--skip-trash"])
+
+    assert exit_code == 2
+    assert "--skip-trash requires --execute" in capsys.readouterr().err
 
 
 def test_delete_older_than_searches_before_cutoff_date(monkeypatch: MonkeyPatch) -> None:

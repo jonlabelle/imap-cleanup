@@ -72,7 +72,8 @@ Examples: `500B`, `25MiB`, `1.5GiB`, `500MB`
 | `--sample-limit N`       | `10`    | How many message summaries to show in dry-run output.                                 |
 | `--execute`              | off     | Mark matched messages `\Deleted`. Without this, always a dry run.                     |
 | `--expunge`              | off     | Permanently remove messages after marking deleted. Requires `--execute`.              |
-| `--allow-folder-expunge` | off     | Permit folder-wide EXPUNGE when the server lacks UIDPLUS. Requires `--expunge`.       |
+| `--skip-trash`           | off     | Immediately expunge matching messages. Requires `--execute`.                          |
+| `--allow-folder-expunge` | off     | Permit folder-wide EXPUNGE without UIDPLUS. Requires `--expunge` or `--skip-trash`.   |
 | `--format`               | `table` | Output format: `table` or `json`.                                                     |
 
 ## Output fields
@@ -297,10 +298,27 @@ uv run imap-cleanup delete --mailbox Archive --before 2025-01-01 --execute --exp
 
 <!-- doc-example:end delete-expunge-command -->
 
+`--skip-trash` immediately expunges matching messages. The email provider controls whether they
+are routed to Trash. With `--expunge` or `--skip-trash`, an ACL-enabled server must grant the `t`
+and `e` rights, or the command stops before marking any message.
+
+<!-- doc-example:start delete-skip-trash-command -->
+
+```console
+# Installed binary
+imap-cleanup delete --mailbox Archive --before 2025-01-01 --execute --skip-trash
+
+# Source checkout
+uv run imap-cleanup delete --mailbox Archive --before 2025-01-01 --execute --skip-trash
+```
+
+<!-- doc-example:end delete-skip-trash-command -->
+
 ### Expunge on a server without UIDPLUS
 
-Pass `--allow-folder-expunge` to permit a folder-wide expunge. This permanently removes **all**
-messages already marked `\Deleted` in the folder, not just the ones from the current run:
+Pass `--allow-folder-expunge` with `--expunge` or `--skip-trash` to permit a folder-wide expunge.
+This permanently removes **all** messages already marked `\Deleted` in the folder, not just the
+ones from the current run:
 
 <!-- doc-example:start delete-folder-expunge-command -->
 

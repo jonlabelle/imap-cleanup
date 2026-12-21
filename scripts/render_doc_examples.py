@@ -127,6 +127,17 @@ COMMANDS: Mapping[str, DocCommand] = {
             "--expunge",
         )
     ),
+    "delete-skip-trash": DocCommand(
+        (
+            "delete",
+            "--mailbox",
+            "Archive",
+            "--before",
+            "2025-01-01",
+            "--execute",
+            "--skip-trash",
+        )
+    ),
     "delete-folder-expunge": DocCommand(
         (
             "delete",
@@ -186,6 +197,9 @@ COMMANDS: Mapping[str, DocCommand] = {
     "delete-folder": DocCommand(("delete-folder", "--mailbox", "Old Projects")),
     "delete-folder-execute": DocCommand(
         ("delete-folder", "--mailbox", "Old Projects", "--execute")
+    ),
+    "delete-folder-skip-trash": DocCommand(
+        ("delete-folder", "--mailbox", "Old Projects", "--execute", "--skip-trash")
     ),
     "delete-folder-recursive": DocCommand(
         (
@@ -391,6 +405,7 @@ def _generated_examples() -> dict[str, str]:
         "delete-limit-command": _command_example(COMMANDS["delete-limit"]),
         "delete-execute-command": _command_example(COMMANDS["delete-execute"]),
         "delete-expunge-command": _command_example(COMMANDS["delete-expunge"]),
+        "delete-skip-trash-command": _command_example(COMMANDS["delete-skip-trash"]),
         "delete-folder-expunge-command": _command_example(COMMANDS["delete-folder-expunge"]),
         "delete-dry-run": _console_example(
             COMMANDS["delete-dry-run"],
@@ -408,6 +423,7 @@ def _generated_examples() -> dict[str, str]:
         "delete-uid-json": _fenced("json", render_deletion_json(delete_uid_report)),
         "delete-folder-command": _command_example(COMMANDS["delete-folder"]),
         "delete-folder-execute-command": _command_example(COMMANDS["delete-folder-execute"]),
+        "delete-folder-skip-trash-command": _command_example(COMMANDS["delete-folder-skip-trash"]),
         "delete-folder-recursive": _console_example(
             COMMANDS["delete-folder-recursive"],
             render_folder_deletion_table(delete_folder_report),

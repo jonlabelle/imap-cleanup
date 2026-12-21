@@ -31,6 +31,7 @@ from imap_cleanup.parsing import (
     parse_fetch_sizes,
     parse_list_entries,
     parse_list_response,
+    parse_myrights_response,
     parse_quota_response,
     parse_select_count,
     parse_status_response,
@@ -73,7 +74,14 @@ class ImapConnection(Protocol):
 
     def getquotaroot(self, mailbox: str) -> ImapResponse: ...
 
+    def myrights(self, mailbox: str) -> ImapResponse:
+        raise NotImplementedError
+
     def expunge(self) -> ImapResponse: ...
+
+    def close(self) -> ImapResponse:
+        """Close the selected mailbox and expunge any messages still marked for deletion."""
+        raise NotImplementedError
 
     def delete(self, mailbox: str) -> ImapResponse: ...
 
@@ -101,6 +109,7 @@ class DeletionOptions:
     execute: bool = False
     expunge: bool = False
     allow_folder_expunge: bool = False
+    skip_trash: bool = False
 
 
 @dataclass(frozen=True)
@@ -109,6 +118,7 @@ class FolderDeletionOptions:
     execute: bool = False
     recursive: bool = False
     sample_limit: int = 10
+    skip_trash: bool = False
 
 
 def build_account_report(config: ConnectionConfig) -> AccountReport:
@@ -245,15 +255,19 @@ def collect_deletion_report(client: ImapConnection, options: DeletionOptions) ->
                     f" {len(affected_uids):,} affected messages."
                 )
 
+    if options.skip_trash:
+        warnings.append("The email provider may still route expunged messages to Trash.")
+
     marked_deleted_messages = 0
     expunged_messages = 0
     expunge_method: ExpungeMethod = "none"
     if options.execute and affected_uids:
-        if options.expunge:
+        if options.expunge or options.skip_trash:
             _validate_expunge_options(capabilities, options)
+            _require_expunge_rights(client, mailbox_arg, capabilities)
         _mark_deleted(client, affected_uids)
         marked_deleted_messages = len(affected_uids)
-        if options.expunge:
+        if options.expunge or options.skip_trash:
             expunged_messages, expunge_method = _expunge_deleted(
                 client,
                 affected_uids,
@@ -285,6 +299,8 @@ def collect_folder_deletion_report(
     options: FolderDeletionOptions,
 ) -> FolderDeletionReport:
     capabilities = _read_capabilities(client)
+    if options.execute and options.skip_trash and options.mailbox.upper() == "INBOX":
+        raise _skip_trash_inbox_error()
     mailboxes, warnings = _folder_deletion_mailboxes(client, options)
     supports_status_size = "STATUS=SIZE" in capabilities
     mode: DeletionMode = "execute" if options.execute else "dry-run"
@@ -309,8 +325,20 @@ def collect_folder_deletion_report(
     warnings = _folder_deletion_warnings(options) + warnings
 
     if options.execute:
+        rights_by_mailbox: dict[str, str] = {}
+        if options.skip_trash:
+            if any(mailbox.upper() == "INBOX" for mailbox in mailboxes):
+                raise _skip_trash_inbox_error()
+            rights_by_mailbox = _require_skip_trash_rights(client, items, capabilities)
         for mailbox in reversed(mailboxes):
             mailbox_arg = quote_mailbox(mailbox)
+            if options.skip_trash:
+                _empty_mailbox_before_delete(
+                    client,
+                    mailbox_arg,
+                    capabilities,
+                    rights_by_mailbox.get(mailbox),
+                )
 
             def delete_command(mailbox_arg: str = mailbox_arg) -> ImapResponse:
                 return client.delete(mailbox_arg)
@@ -542,6 +570,8 @@ def _folder_deletion_size_method(items: list[FolderDeletionItem]) -> FolderDelet
 
 def _folder_deletion_warnings(options: FolderDeletionOptions) -> list[str]:
     warnings = ["Deleting a mailbox removes messages stored in that mailbox."]
+    if options.skip_trash:
+        warnings.append("The email provider may still route expunged messages to Trash.")
     if options.recursive:
         warnings.append("Recursive delete enabled; child mailboxes are deleted before parents.")
     else:
@@ -715,13 +745,19 @@ def _filter_uids_by_size(
     return matched
 
 
+def _skip_trash_inbox_error() -> ImapOperationError:
+    return ImapOperationError(
+        "refusing --skip-trash: INBOX cannot be deleted, so it would only be emptied"
+    )
+
+
 def _deletion_warnings(
     options: DeletionOptions,
     searched_uids: list[int],
     sizes: dict[int, int],
 ) -> list[str]:
     warnings: list[str] = []
-    if options.expunge and not options.execute:
+    if (options.expunge or options.skip_trash) and not options.execute:
         warnings.append("Dry run only; no messages will be marked deleted or expunged.")
     missing_sizes = len(searched_uids) - len(sizes)
     if missing_sizes > 0:
@@ -750,16 +786,7 @@ def _expunge_deleted(
     warnings: list[str],
 ) -> tuple[int, ExpungeMethod]:
     if "UIDPLUS" in capabilities:
-        for batch in _uid_batches(uids):
-            uid_set = _uid_set(batch)
-
-            def expunge_command(uid_set: str = uid_set) -> ImapResponse:
-                return client.uid("EXPUNGE", uid_set)
-
-            _call(
-                "UID EXPUNGE",
-                expunge_command,
-            )
+        _uid_expunge(client, uids)
         return len(uids), "uid-expunge"
 
     _validate_expunge_options(capabilities, options)
@@ -770,6 +797,98 @@ def _expunge_deleted(
         "message already marked \\Deleted in the selected mailbox."
     )
     return _count_expunge_responses(data), "folder-expunge"
+
+
+def _uid_expunge(client: ImapConnection, uids: list[int]) -> None:
+    for batch in _uid_batches(uids):
+        uid_set = _uid_set(batch)
+
+        def expunge_command(uid_set: str = uid_set) -> ImapResponse:
+            return client.uid("EXPUNGE", uid_set)
+
+        _call("UID EXPUNGE", expunge_command)
+
+
+def _empty_mailbox_before_delete(
+    client: ImapConnection,
+    mailbox_arg: str,
+    capabilities: set[str],
+    rights: str | None = None,
+) -> None:
+    try:
+        select_data = _call(f"SELECT {mailbox_arg}", lambda: client.select(mailbox_arg))
+        messages = parse_select_count(select_data)
+        if messages is None:
+            raise ImapOperationError(f"SELECT {mailbox_arg} did not return a message count")
+        if messages:
+            # The mailbox may have received messages since the preflight rights check.
+            if rights is not None and not _can_expunge(rights):
+                raise ImapOperationError(_missing_expunge_rights_message(mailbox_arg))
+            _call(
+                "UID STORE +FLAGS.SILENT \\Deleted",
+                lambda: client.uid("STORE", "1:*", "+FLAGS.SILENT", r"(\Deleted)"),
+            )
+            if "UIDPLUS" in capabilities:
+                _call("UID EXPUNGE", lambda: client.uid("EXPUNGE", "1:*"))
+            else:
+                _call("EXPUNGE", client.expunge)
+        _call("CLOSE", client.close)
+    except ImapOperationError as exc:
+        raise ImapOperationError(f"{exc} (while emptying {mailbox_arg})") from exc
+
+
+def _require_skip_trash_rights(
+    client: ImapConnection,
+    items: list[FolderDeletionItem],
+    capabilities: set[str],
+) -> dict[str, str]:
+    rights_by_mailbox: dict[str, str] = {}
+    if "ACL" not in capabilities:
+        return rights_by_mailbox
+    for item in items:
+        mailbox_arg = quote_mailbox(item.mailbox)
+        rights = _fetch_mailbox_rights(client, mailbox_arg)
+        # Only an explicit "x" (RFC 4314) proves DELETE is allowed; legacy "c" is ambiguous.
+        if "x" not in rights:
+            raise ImapOperationError(
+                f"refusing --skip-trash: no right to delete {mailbox_arg}; "
+                "messages would be emptied but the mailbox would remain"
+            )
+        if item.messages and not _can_expunge(rights):
+            raise ImapOperationError(_missing_expunge_rights_message(mailbox_arg))
+        rights_by_mailbox[item.mailbox] = rights
+    return rights_by_mailbox
+
+
+def _require_expunge_rights(
+    client: ImapConnection,
+    mailbox_arg: str,
+    capabilities: set[str],
+) -> None:
+    if "ACL" in capabilities and not _can_expunge(_fetch_mailbox_rights(client, mailbox_arg)):
+        raise ImapOperationError(_missing_expunge_rights_message(mailbox_arg))
+
+
+def _fetch_mailbox_rights(client: ImapConnection, mailbox_arg: str) -> str:
+    def rights_command() -> ImapResponse:
+        return client.myrights(mailbox_arg)
+
+    rights = parse_myrights_response(_call(f"MYRIGHTS {mailbox_arg}", rights_command))
+    if rights is None:
+        raise ImapOperationError(f"MYRIGHTS {mailbox_arg} returned an unrecognized response")
+    return rights
+
+
+def _can_expunge(rights: str) -> bool:
+    # Legacy "d" is ambiguous across servers, so require both explicit rights.
+    return "t" in rights and "e" in rights
+
+
+def _missing_expunge_rights_message(mailbox_arg: str) -> str:
+    return (
+        f"refusing --skip-trash: no right to mark messages deleted and expunge {mailbox_arg}; "
+        "messages would be left flagged \\Deleted"
+    )
 
 
 def _validate_expunge_options(capabilities: set[str], options: DeletionOptions) -> None:
