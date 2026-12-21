@@ -33,6 +33,7 @@ At least one selector is required. They control which messages are matched:
 | --------------------- | ------------------------------------------------------------------- |
 | `--before YYYY-MM-DD` | Messages received before this date (IMAP `BEFORE` key)              |
 | `--since YYYY-MM-DD`  | Messages received on or after this date (IMAP `SINCE` key)          |
+| `--older-than DAYS`   | Messages received more than DAYS days ago (IMAP `BEFORE` key)       |
 | `--larger-than SIZE`  | Only messages larger than SIZE (applied locally after IMAP search)  |
 | `--smaller-than SIZE` | Only messages smaller than SIZE (applied locally after IMAP search) |
 | `--all`               | Match all messages before applying size filters                     |
@@ -40,11 +41,12 @@ At least one selector is required. They control which messages are matched:
 
 **Rules:**
 
-- `--all` is mutually exclusive with `--before` and `--since`.
-- When both `--since` and `--before` are given, `--since` must be the earlier date.
+- `--all` is mutually exclusive with `--before`, `--since`, and `--older-than`.
+- `--older-than` is mutually exclusive with `--before`.
+- When both `--since` and `--before` (or `--older-than`) are given, `--since` must be the earlier date.
 - When both `--larger-than` and `--smaller-than` are given, `--larger-than` must be the smaller value.
 - `--larger-than` and `--smaller-than` can be freely combined with date selectors.
-- `--uid` is mutually exclusive with `--all`, `--before`, `--since`, `--larger-than`, and `--smaller-than`.
+- `--uid` is mutually exclusive with `--all`, `--before`, `--since`, `--older-than`, `--larger-than`, and `--smaller-than`.
 
 ## Size units
 
@@ -61,6 +63,7 @@ Examples: `500B`, `25MiB`, `1.5GiB`, `500MB`
 | `--mailbox`              | —       | Mailbox to operate on. Required.                                                      |
 | `--before`               | —       | Match messages before this date.                                                      |
 | `--since`                | —       | Match messages on or after this date.                                                 |
+| `--older-than`           | —       | Match messages older than this many days.                                             |
 | `--larger-than`          | —       | Filter by minimum message size.                                                       |
 | `--smaller-than`         | —       | Filter by maximum message size.                                                       |
 | `--all`                  | —       | Match every message (before size filters).                                            |
@@ -146,6 +149,22 @@ uv run imap-cleanup delete --mailbox Archive --before 2025-01-01 --sample-limit 
 ```
 
 <!-- doc-example:end delete-sample-limit-command -->
+
+### Dry run: messages older than a number of days
+
+Messages in `Archive` received more than 365 days ago:
+
+<!-- doc-example:start delete-older-than-command -->
+
+```console
+# Installed binary
+imap-cleanup delete --mailbox Archive --older-than 365
+
+# Source checkout
+uv run imap-cleanup delete --mailbox Archive --older-than 365
+```
+
+<!-- doc-example:end delete-older-than-command -->
 
 ### Dry run: messages larger than a size
 

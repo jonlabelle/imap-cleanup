@@ -7,7 +7,7 @@ import os
 import re
 import sys
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, timedelta
 
 from dotenv import find_dotenv, load_dotenv
 
@@ -100,6 +100,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Match messages received since this YYYY-MM-DD date.",
     )
     delete.add_argument(
+        "--older-than",
+        type=_days_ago_arg,
+        metavar="DAYS",
+        help="Match messages received more than DAYS days ago.",
+    )
+    delete.add_argument(
         "--larger-than",
         type=_size_arg,
         help="Keep only messages larger than this size, for example 25MiB.",
@@ -138,7 +144,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="UID",
         help=(
             "Target specific messages by UID. Repeat to specify multiple UIDs."
-            " Mutually exclusive with --all, --before, --since, and size filters."
+            " Mutually exclusive with --all, --before, --since, --older-than, and size filters."
         ),
     )
     delete.add_argument(
@@ -211,7 +217,7 @@ def _run_delete(args: argparse.Namespace) -> int:
         mailbox=str(args.mailbox),
         uids=sorted(set(args.uids)) if args.uids else [],
         all_messages=bool(args.all_messages),
-        before=args.before,
+        before=args.before if args.before is not None else args.older_than,
         since=args.since,
         larger_than=args.larger_than,
         smaller_than=args.smaller_than,
@@ -323,6 +329,7 @@ def _validate_delete_args(args: argparse.Namespace) -> str | None:
             args.all_messages,
             args.before is not None,
             args.since is not None,
+            args.older_than is not None,
             args.larger_than is not None,
             args.smaller_than is not None,
         )
@@ -330,23 +337,30 @@ def _validate_delete_args(args: argparse.Namespace) -> str | None:
     if not has_selector:
         return (
             "delete requires at least one selector:"
-            " --all, --before, --since, --uid, or a size filter"
+            " --all, --before, --since, --older-than, --uid, or a size filter"
         )
     if has_uid and (
         args.all_messages
         or args.before is not None
         or args.since is not None
+        or args.older_than is not None
         or args.larger_than is not None
         or args.smaller_than is not None
     ):
         return (
             "--uid cannot be combined with"
-            " --all, --before, --since, --larger-than, or --smaller-than"
+            " --all, --before, --since, --older-than, --larger-than, or --smaller-than"
         )
-    if args.all_messages and (args.before is not None or args.since is not None):
-        return "--all cannot be combined with --before or --since"
+    if args.all_messages and (
+        args.before is not None or args.since is not None or args.older_than is not None
+    ):
+        return "--all cannot be combined with --before, --since, or --older-than"
+    if args.older_than is not None and args.before is not None:
+        return "--older-than cannot be combined with --before"
     if args.since is not None and args.before is not None and args.since >= args.before:
         return "--since must be earlier than --before"
+    if args.since is not None and args.older_than is not None and args.since >= args.older_than:
+        return f"--since must be earlier than the --older-than date ({args.older_than})"
     if (
         args.larger_than is not None
         and args.smaller_than is not None
@@ -365,6 +379,14 @@ def _date_arg(value: str) -> date:
         return date.fromisoformat(value)
     except ValueError:
         raise argparse.ArgumentTypeError("expected YYYY-MM-DD") from None
+
+
+def _days_ago_arg(value: str) -> date:
+    days = _positive_int(value)
+    try:
+        return date.today() - timedelta(days=days)
+    except OverflowError:
+        raise argparse.ArgumentTypeError("number of days is out of range") from None
 
 
 def _size_arg(value: str) -> int:

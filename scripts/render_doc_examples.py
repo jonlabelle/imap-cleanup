@@ -73,6 +73,7 @@ COMMANDS: Mapping[str, DocCommand] = {
         )
     ),
     "delete-larger-than": DocCommand(("delete", "--mailbox", "Sent", "--larger-than", "25MiB")),
+    "delete-older-than": DocCommand(("delete", "--mailbox", "Archive", "--older-than", "365")),
     "delete-smaller-than": DocCommand(
         ("delete", "--mailbox", "Archive", "--smaller-than", "100KiB")
     ),
@@ -381,6 +382,7 @@ def _generated_examples() -> dict[str, str]:
         "folders-json-command": _command_example(COMMANDS["folders-json"]),
         "folders-json": _fenced("json", render_json(folders_report)),
         "delete-sample-limit-command": _command_example(COMMANDS["delete-sample-limit"]),
+        "delete-older-than-command": _command_example(COMMANDS["delete-older-than"]),
         "delete-larger-than-command": _command_example(COMMANDS["delete-larger-than"]),
         "delete-smaller-than-command": _command_example(COMMANDS["delete-smaller-than"]),
         "delete-before-larger-command": _command_example(COMMANDS["delete-before-larger"]),
