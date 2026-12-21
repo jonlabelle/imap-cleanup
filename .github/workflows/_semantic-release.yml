@@ -28,6 +28,8 @@ jobs:
         with:
           node-version: 'lts/*'
 
+      # conventionalcommits@10+ needs conventional-changelog-writer@9, but the
+      # semantic-release plugins still bundle writer@8.
       - name: Install npm global packages
         run: >-
           npm install -g
@@ -38,6 +40,7 @@ jobs:
           @semantic-release/github
           @semantic-release/release-notes-generator
           @semantic-release/changelog
+          conventional-changelog-conventionalcommits@9
 
       - name: Download release binaries
         uses: actions/download-artifact@main
