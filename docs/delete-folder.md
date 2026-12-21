@@ -181,9 +181,10 @@ uv run imap-cleanup delete-folder --mailbox "Old Projects" --recursive --execute
 
 <!-- doc-example:end delete-folder-recursive-execute-command -->
 
-`--skip-trash` expunges messages before deleting each mailbox, and refuses to run when `INBOX` is
-targeted. The email provider controls whether they are routed to Trash. If a run fails partway,
-messages may already be expunged and some folders already deleted.
+`--skip-trash` expunges messages before deleting each mailbox. It refuses to run when `INBOX` is
+targeted, or when an ACL-enabled server reports you lack the right to delete a target mailbox. The
+email provider controls whether messages are routed to Trash. If a run fails partway, messages may
+already be expunged and some folders already deleted; the error names the mailbox that failed.
 
 <!-- doc-example:start delete-folder-skip-trash-command -->
 

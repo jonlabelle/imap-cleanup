@@ -38,6 +38,7 @@ class FakeImapConnection:
         quota_response: ImapResponse | None = None,
         expunge_response: ImapResponse | None = None,
         delete_response: ImapResponse | None = None,
+        myrights_responses: dict[str, ImapResponse] | None = None,
     ) -> None:
         self.capabilities = capabilities
         self.list_data = list_data or [b'(\\HasNoChildren) "/" "INBOX"']
@@ -85,6 +86,7 @@ class FakeImapConnection:
         )
         self.expunge_response = expunge_response or ("OK", [b"1", b"2"])
         self.delete_response = delete_response or ("OK", [])
+        self.myrights_responses = myrights_responses or {}
         self.calls: list[tuple[str, tuple[object, ...]]] = []
         self.selected_mailbox: str | None = None
 
@@ -135,6 +137,10 @@ class FakeImapConnection:
     def getquotaroot(self, mailbox: str) -> ImapResponse:
         self.calls.append(("getquotaroot", (mailbox,)))
         return self.quota_response
+
+    def myrights(self, mailbox: str) -> ImapResponse:
+        self.calls.append(("myrights", (mailbox,)))
+        return self.myrights_responses.get(mailbox, ("OK", [b"mailbox lrswipkxtecda"]))
 
     def expunge(self) -> ImapResponse:
         self.calls.append(("expunge", ()))
@@ -506,6 +512,60 @@ def test_delete_folder_skip_trash_expunges_before_delete() -> None:
     assert uid_commands.index("STORE") < uid_commands.index("EXPUNGE")
     assert uid_commands.index("EXPUNGE") < calls.index("close")
     assert calls.index("close") < calls.index("delete")
+    assert ("uid", ("STORE", "1:*", "+FLAGS.SILENT", r"(\Deleted)")) in client.calls
+    assert ("uid", ("EXPUNGE", "1:*")) in client.calls
+    assert not any(call == "uid" and args[0] == "SEARCH" for call, args in client.calls)
+
+
+def test_delete_folder_skip_trash_skips_mutations_for_empty_mailbox() -> None:
+    client = FakeImapConnection(
+        capabilities=b"IMAP4rev1 UIDPLUS",
+        select_response=("OK", [b"0"]),
+    )
+
+    collect_folder_deletion_report(
+        client,
+        FolderDeletionOptions(mailbox="Archive", execute=True, skip_trash=True),
+    )
+
+    assert not any(call == "uid" and args[0] in {"STORE", "EXPUNGE"} for call, args in client.calls)
+    assert ("delete", ('"Archive"',)) in client.calls
+
+
+def test_delete_folder_skip_trash_names_mailbox_on_failure() -> None:
+    client = FakeImapConnection(
+        capabilities=b"IMAP4rev1 UIDPLUS",
+        store_response=("NO", [b"read-only"]),
+    )
+
+    with pytest.raises(ImapOperationError, match=r'while emptying "Archive"'):
+        collect_folder_deletion_report(
+            client,
+            FolderDeletionOptions(mailbox="Archive", execute=True, skip_trash=True),
+        )
+
+    assert not any(call == "delete" for call, _ in client.calls)
+
+
+def test_delete_folder_skip_trash_refuses_without_delete_right() -> None:
+    client = FakeImapConnection(
+        capabilities=b"IMAP4rev1 UIDPLUS ACL",
+        list_data=[
+            b'(\\HasChildren) "/" "Shared"',
+            b'(\\HasNoChildren) "/" "Shared/Child"',
+        ],
+        myrights_responses={'"Shared"': ("OK", [b"Shared lrswipkxtecda"])},
+    )
+    client.myrights_responses['"Shared/Child"'] = ("OK", [b'"Shared/Child" lrsip'])
+
+    with pytest.raises(ImapOperationError, match="no right to delete"):
+        collect_folder_deletion_report(
+            client,
+            FolderDeletionOptions(mailbox="Shared", recursive=True, execute=True, skip_trash=True),
+        )
+
+    assert not any(call in {"select", "delete", "close", "expunge"} for call, _ in client.calls)
+    assert not any(call == "uid" and args[0] in {"STORE", "EXPUNGE"} for call, args in client.calls)
 
 
 @pytest.mark.parametrize("recursive", [False, True])

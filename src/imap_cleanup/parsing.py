@@ -75,6 +75,14 @@ def parse_select_count(data: Iterable[RawImapData]) -> int | None:
     return None
 
 
+def parse_myrights_response(data: Iterable[RawImapData]) -> str:
+    for line in iter_response_text(data):
+        parts = line.split()
+        if parts:
+            return parts[-1]
+    return ""
+
+
 def parse_fetch_sizes(data: Iterable[RawImapData]) -> list[int]:
     sizes: list[int] = []
     for line in iter_response_text(data):

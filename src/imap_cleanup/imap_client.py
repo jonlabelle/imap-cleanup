@@ -31,6 +31,7 @@ from imap_cleanup.parsing import (
     parse_fetch_sizes,
     parse_list_entries,
     parse_list_response,
+    parse_myrights_response,
     parse_quota_response,
     parse_select_count,
     parse_status_response,
@@ -72,6 +73,8 @@ class ImapConnection(Protocol):
     ) -> ImapResponse: ...
 
     def getquotaroot(self, mailbox: str) -> ImapResponse: ...
+
+    def myrights(self, mailbox: str) -> ImapResponse: ...
 
     def expunge(self) -> ImapResponse: ...
 
@@ -319,8 +322,10 @@ def collect_folder_deletion_report(
     warnings = _folder_deletion_warnings(options) + warnings
 
     if options.execute:
-        if options.skip_trash and any(mailbox.upper() == "INBOX" for mailbox in mailboxes):
-            raise _skip_trash_inbox_error()
+        if options.skip_trash:
+            if any(mailbox.upper() == "INBOX" for mailbox in mailboxes):
+                raise _skip_trash_inbox_error()
+            _require_mailbox_delete_rights(client, mailboxes, capabilities)
         for mailbox in reversed(mailboxes):
             mailbox_arg = quote_mailbox(mailbox)
             if options.skip_trash:
@@ -800,19 +805,46 @@ def _empty_mailbox_before_delete(
     mailbox_arg: str,
     capabilities: set[str],
 ) -> None:
-    _call(f"SELECT {mailbox_arg}", lambda: client.select(mailbox_arg))
-    search_data = _call(
-        f"UID SEARCH {mailbox_arg}",
-        lambda: client.uid("SEARCH", None, "ALL"),
-    )
-    uids = parse_uid_search_response(search_data)
-    if uids:
-        _mark_deleted(client, uids)
-        if "UIDPLUS" in capabilities:
-            _uid_expunge(client, uids)
-        else:
-            _call("EXPUNGE", client.expunge)
-    _call("CLOSE", client.close)
+    try:
+        select_data = _call(f"SELECT {mailbox_arg}", lambda: client.select(mailbox_arg))
+        messages = parse_select_count(select_data)
+        if messages is None:
+            raise ImapOperationError(f"SELECT {mailbox_arg} did not return a message count")
+        if messages:
+            _call(
+                "UID STORE +FLAGS.SILENT \\Deleted",
+                lambda: client.uid("STORE", "1:*", "+FLAGS.SILENT", r"(\Deleted)"),
+            )
+            if "UIDPLUS" in capabilities:
+                _call("UID EXPUNGE", lambda: client.uid("EXPUNGE", "1:*"))
+            else:
+                _call("EXPUNGE", client.expunge)
+        _call("CLOSE", client.close)
+    except ImapOperationError as exc:
+        raise ImapOperationError(f"{exc} (while emptying {mailbox_arg})") from exc
+
+
+def _require_mailbox_delete_rights(
+    client: ImapConnection,
+    mailboxes: list[str],
+    capabilities: set[str],
+) -> None:
+    if "ACL" not in capabilities:
+        return
+    for mailbox in mailboxes:
+        mailbox_arg = quote_mailbox(mailbox)
+
+        def rights_command(mailbox_arg: str = mailbox_arg) -> ImapResponse:
+            return client.myrights(mailbox_arg)
+
+        data = _call(f"MYRIGHTS {mailbox_arg}", rights_command)
+        rights = parse_myrights_response(data)
+        # "x" is the RFC 4314 delete-mailbox right; "c" is its RFC 2086 predecessor.
+        if not set(rights) & {"x", "c"}:
+            raise ImapOperationError(
+                f"refusing --skip-trash: no right to delete {mailbox_arg}; "
+                "messages would be emptied but the mailbox would remain"
+            )
 
 
 def _validate_expunge_options(capabilities: set[str], options: DeletionOptions) -> None:

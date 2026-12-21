@@ -6,6 +6,7 @@ from imap_cleanup.parsing import (
     parse_fetch_sizes,
     parse_list_entries,
     parse_list_response,
+    parse_myrights_response,
     parse_quota_response,
     parse_select_count,
     parse_status_response,
@@ -65,6 +66,11 @@ def test_parse_status_response_extracts_messages_and_size() -> None:
 
     assert values["MESSAGES"] == 1240
     assert values["SIZE"] == 987654321
+
+
+def test_parse_myrights_response_returns_rights_token() -> None:
+    assert parse_myrights_response([b'"Shared/Old Mail" lrswipkxtecda']) == "lrswipkxtecda"
+    assert parse_myrights_response([]) == ""
 
 
 def test_parse_select_count_reads_first_numeric_token() -> None:
