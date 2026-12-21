@@ -50,40 +50,50 @@ class ImapOperationError(ImapCleanupError):
 
 
 class ImapConnection(Protocol):
-    def login(self, user: str, password: str) -> ImapResponse: ...
+    def login(self, user: str, password: str) -> ImapResponse:
+        raise NotImplementedError
 
-    def logout(self) -> ImapResponse: ...
+    def logout(self) -> ImapResponse:
+        raise NotImplementedError
 
-    def capability(self) -> ImapResponse: ...
+    def capability(self) -> ImapResponse:
+        raise NotImplementedError
 
-    def list(self) -> ImapResponse: ...
+    def list(self) -> ImapResponse:
+        raise NotImplementedError
 
-    def status(self, mailbox: str, names: str) -> ImapResponse: ...
+    def status(self, mailbox: str, names: str) -> ImapResponse:
+        raise NotImplementedError
 
     def select(
         self,
         mailbox: str = "INBOX",
         readonly: bool = False,
-    ) -> ImapResponse: ...
+    ) -> ImapResponse:
+        raise NotImplementedError
 
     def uid(
         self,
         command: str,
         *args: str | None,
-    ) -> ImapResponse: ...
+    ) -> ImapResponse:
+        raise NotImplementedError
 
-    def getquotaroot(self, mailbox: str) -> ImapResponse: ...
+    def getquotaroot(self, mailbox: str) -> ImapResponse:
+        raise NotImplementedError
 
     def myrights(self, mailbox: str) -> ImapResponse:
         raise NotImplementedError
 
-    def expunge(self) -> ImapResponse: ...
+    def expunge(self) -> ImapResponse:
+        raise NotImplementedError
 
     def close(self) -> ImapResponse:
         """Close the selected mailbox and expunge any messages still marked for deletion."""
         raise NotImplementedError
 
-    def delete(self, mailbox: str) -> ImapResponse: ...
+    def delete(self, mailbox: str) -> ImapResponse:
+        raise NotImplementedError
 
 
 @dataclass(frozen=True)
