@@ -1,8 +1,28 @@
+from datetime import date
 from pathlib import Path
+from typing import Self
 
-from pytest import MonkeyPatch
+import pytest
+from pytest import CaptureFixture, MonkeyPatch
 
+from imap_cleanup import cli
 from imap_cleanup.cli import build_parser, load_environment
+from imap_cleanup.imap_client import ConnectionConfig, DeletionOptions, ImapCleanupError
+
+_CONNECTION_ARGS = [
+    "--host",
+    "imap.example.com",
+    "--username",
+    "user@example.com",
+    "--password",
+    "secret",
+]
+
+
+class _FixedDate(date):
+    @classmethod
+    def today(cls) -> Self:
+        return cls(2026, 12, 21)
 
 
 def test_load_environment_reads_dotenv_from_current_directory(
@@ -157,3 +177,59 @@ def test_delete_command_parses_uid_selector() -> None:
     assert args.uids == [101, 202]
     assert args.execute is True
     assert args.format == "json"
+
+
+def test_delete_older_than_searches_before_cutoff_date(monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "date", _FixedDate)
+    captured: list[DeletionOptions] = []
+
+    def fake_build_deletion_report(_config: ConnectionConfig, options: DeletionOptions) -> None:
+        captured.append(options)
+        raise ImapCleanupError("stop")
+
+    monkeypatch.setattr(cli, "build_deletion_report", fake_build_deletion_report)
+
+    exit_code = cli.main(
+        ["delete", *_CONNECTION_ARGS, "--mailbox", "Archive", "--older-than", "30"]
+    )
+
+    assert exit_code == 1
+    assert captured[0].before == date(2026, 11, 21)
+
+
+@pytest.mark.parametrize(
+    ("extra_args", "message"),
+    [
+        (["--before", "2026-01-01"], "--older-than cannot be combined with --before"),
+        (["--all"], "--all cannot be combined with --before, --since, or --older-than"),
+        (["--uid", "101"], "--uid cannot be combined with"),
+        (
+            ["--since", "2026-11-21"],
+            "--since must be earlier than the --older-than date (2026-11-21)",
+        ),
+    ],
+)
+def test_delete_older_than_rejects_invalid_combinations(
+    monkeypatch: MonkeyPatch,
+    capsys: CaptureFixture[str],
+    extra_args: list[str],
+    message: str,
+) -> None:
+    monkeypatch.setattr(cli, "date", _FixedDate)
+
+    exit_code = cli.main(
+        ["delete", *_CONNECTION_ARGS, "--mailbox", "Archive", "--older-than", "30", *extra_args]
+    )
+
+    assert exit_code == 2
+    assert message in capsys.readouterr().err
+
+
+def test_delete_older_than_rejects_out_of_range_days(capsys: CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        build_parser().parse_args(
+            ["delete", "--mailbox", "Archive", "--older-than", "999999999999"]
+        )
+
+    assert exc_info.value.code == 2
+    assert "number of days is out of range" in capsys.readouterr().err
