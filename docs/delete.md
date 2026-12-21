@@ -299,7 +299,8 @@ uv run imap-cleanup delete --mailbox Archive --before 2025-01-01 --execute --exp
 <!-- doc-example:end delete-expunge-command -->
 
 `--skip-trash` immediately expunges matching messages. The email provider controls whether they
-are routed to Trash.
+are routed to Trash. With `--expunge` or `--skip-trash`, an ACL-enabled server must grant the `t`
+and `e` rights, or the command stops before marking any message.
 
 <!-- doc-example:start delete-skip-trash-command -->
 

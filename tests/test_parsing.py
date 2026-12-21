@@ -72,6 +72,7 @@ def test_parse_myrights_response_handles_quoted_and_literal_fields() -> None:
     assert parse_myrights_response([b'"Shared/Old Mail" lrswipkxtecda']) == "lrswipkxtecda"
     assert parse_myrights_response([(b"{13}", b"Shared/Old Mail"), b" lrswx"]) == "lrswx"
     assert parse_myrights_response([(b"Shared {5}", b"lrswx")]) == "lrswx"
+    assert parse_myrights_response([b'"MYRIGHTS" lrxte']) == "lrxte"
     assert parse_myrights_response([(b"{13}", b"Shared/Old Mail"), b' ""']) == ""
 
 

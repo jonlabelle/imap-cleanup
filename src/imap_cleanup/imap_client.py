@@ -264,6 +264,7 @@ def collect_deletion_report(client: ImapConnection, options: DeletionOptions) ->
     if options.execute and affected_uids:
         if options.expunge or options.skip_trash:
             _validate_expunge_options(capabilities, options)
+            _require_expunge_rights(client, mailbox_arg, capabilities)
         _mark_deleted(client, affected_uids)
         marked_deleted_messages = len(affected_uids)
         if options.expunge or options.skip_trash:
@@ -846,15 +847,8 @@ def _require_skip_trash_rights(
         return rights_by_mailbox
     for item in items:
         mailbox_arg = quote_mailbox(item.mailbox)
-
-        def rights_command(mailbox_arg: str = mailbox_arg) -> ImapResponse:
-            return client.myrights(mailbox_arg)
-
-        data = _call(f"MYRIGHTS {mailbox_arg}", rights_command)
-        rights = parse_myrights_response(data)
-        if rights is None:
-            raise ImapOperationError(f"MYRIGHTS {mailbox_arg} returned an unrecognized response")
-        # Only an explicit "x" (RFC 4314) proves DELETE is allowed; "c" and "d" are ambiguous.
+        rights = _fetch_mailbox_rights(client, mailbox_arg)
+        # Only an explicit "x" (RFC 4314) proves DELETE is allowed; legacy "c" is ambiguous.
         if "x" not in rights:
             raise ImapOperationError(
                 f"refusing --skip-trash: no right to delete {mailbox_arg}; "
@@ -866,9 +860,28 @@ def _require_skip_trash_rights(
     return rights_by_mailbox
 
 
+def _require_expunge_rights(
+    client: ImapConnection,
+    mailbox_arg: str,
+    capabilities: set[str],
+) -> None:
+    if "ACL" in capabilities and not _can_expunge(_fetch_mailbox_rights(client, mailbox_arg)):
+        raise ImapOperationError(_missing_expunge_rights_message(mailbox_arg))
+
+
+def _fetch_mailbox_rights(client: ImapConnection, mailbox_arg: str) -> str:
+    def rights_command() -> ImapResponse:
+        return client.myrights(mailbox_arg)
+
+    rights = parse_myrights_response(_call(f"MYRIGHTS {mailbox_arg}", rights_command))
+    if rights is None:
+        raise ImapOperationError(f"MYRIGHTS {mailbox_arg} returned an unrecognized response")
+    return rights
+
+
 def _can_expunge(rights: str) -> bool:
-    # "d" is the RFC 2086 right that RFC 4314 defines as including "t" and "e".
-    return "d" in rights or ("t" in rights and "e" in rights)
+    # Legacy "d" is ambiguous across servers, so require both explicit rights.
+    return "t" in rights and "e" in rights
 
 
 def _missing_expunge_rights_message(mailbox_arg: str) -> str:

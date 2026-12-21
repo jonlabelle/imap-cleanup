@@ -87,8 +87,6 @@ def parse_myrights_response(data: Iterable[RawImapData]) -> str | None:
             tokens.extend(literals)
         elif isinstance(item, (bytes, bytearray, memoryview)):
             tokens.extend(tokenize_imap(_decode_response_part(item)))
-    if tokens and tokens[0].upper() == "MYRIGHTS":
-        tokens = tokens[1:]
     if len(tokens) != 2 or not _RIGHTS_RE.fullmatch(tokens[1]):
         return None
     return tokens[1]
