@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.20.1](https://github.com/jonlabelle/imap-cleanup/compare/v1.20.0...v1.20.1) (2026-12-21)
+
+### Dependencies
+
+* **deps-uv:** bump the uv-minor group across 1 directory with 2 updates ([#19](https://github.com/jonlabelle/imap-cleanup/issues/19)) ([95f175a](https://github.com/jonlabelle/imap-cleanup/commit/95f175a4161fa02674e92c0c53cab16b0385b95e))
+
 # [1.20.0](https://github.com/jonlabelle/imap-cleanup/compare/v1.19.0...v1.20.0) (2026-12-21)
 
 ### Features
