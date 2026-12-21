@@ -74,12 +74,14 @@ class ImapConnection(Protocol):
 
     def getquotaroot(self, mailbox: str) -> ImapResponse: ...
 
-    def myrights(self, mailbox: str) -> ImapResponse: ...
+    def myrights(self, mailbox: str) -> ImapResponse:
+        raise NotImplementedError
 
     def expunge(self) -> ImapResponse: ...
 
     def close(self) -> ImapResponse:
         """Close the selected mailbox and expunge any messages still marked for deletion."""
+        raise NotImplementedError
 
     def delete(self, mailbox: str) -> ImapResponse: ...
 
