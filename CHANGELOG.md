@@ -1,5 +1,11 @@
 # Changelog
 
+# [1.19.0](https://github.com/jonlabelle/imap-cleanup/compare/v1.18.0...v1.19.0) (2026-12-21)
+
+### Features
+
+* **delete:** add --older-than option to delete messages by age in days ([#17](https://github.com/jonlabelle/imap-cleanup/issues/17)) ([fcba40a](https://github.com/jonlabelle/imap-cleanup/commit/fcba40a705afe20f6f2dafd9b83fb129f1b8eaf6))
+
 # [1.18.0](https://github.com/jonlabelle/imap-cleanup/compare/v1.17.0...v1.18.0) (2026-06-19)
 
 
