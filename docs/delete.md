@@ -72,8 +72,8 @@ Examples: `500B`, `25MiB`, `1.5GiB`, `500MB`
 | `--sample-limit N`       | `10`    | How many message summaries to show in dry-run output.                                 |
 | `--execute`              | off     | Mark matched messages `\Deleted`. Without this, always a dry run.                     |
 | `--expunge`              | off     | Permanently remove messages after marking deleted. Requires `--execute`.              |
-| `--skip-trash`           | off     | Immediately expunge matching messages. Requires `--execute`.                         |
-| `--allow-folder-expunge` | off     | Permit folder-wide EXPUNGE without UIDPLUS. Requires `--expunge` or `--skip-trash`. |
+| `--skip-trash`           | off     | Immediately expunge matching messages. Requires `--execute`.                          |
+| `--allow-folder-expunge` | off     | Permit folder-wide EXPUNGE without UIDPLUS. Requires `--expunge` or `--skip-trash`.   |
 | `--format`               | `table` | Output format: `table` or `json`.                                                     |
 
 ## Output fields
