@@ -1,5 +1,11 @@
 # Changelog
 
+# [1.20.0](https://github.com/jonlabelle/imap-cleanup/compare/v1.19.0...v1.20.0) (2026-12-21)
+
+### Features
+
+* **delete:** add --skip-trash to delete and delete-folder ([#18](https://github.com/jonlabelle/imap-cleanup/issues/18)) ([59de4fc](https://github.com/jonlabelle/imap-cleanup/commit/59de4fcf18f80ff7b0e145bb5f2b7dd812b7c62a))
+
 # [1.19.0](https://github.com/jonlabelle/imap-cleanup/compare/v1.18.0...v1.19.0) (2026-12-21)
 
 ### Features
