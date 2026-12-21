@@ -137,6 +137,10 @@ class FakeImapConnection:
         self.calls.append(("expunge", ()))
         return self.expunge_response
 
+    def close(self) -> ImapResponse:
+        self.calls.append(("close", ()))
+        return "OK", []
+
     def delete(self, mailbox: str) -> ImapResponse:
         self.calls.append(("delete", (mailbox,)))
         return self.delete_response
@@ -336,6 +340,19 @@ def test_delete_execute_expunges_by_uid_when_uidplus_is_supported() -> None:
     assert not any(call == "expunge" for call, _ in client.calls)
 
 
+def test_delete_skip_trash_expunges_by_uid() -> None:
+    client = FakeImapConnection(capabilities=b"IMAP4rev1 UIDPLUS")
+
+    report = collect_deletion_report(
+        client,
+        DeletionOptions(mailbox="INBOX", all_messages=True, execute=True, skip_trash=True),
+    )
+
+    assert report.expunge_method == "uid-expunge"
+    assert report.expunged_messages == 2
+    assert ("uid", ("EXPUNGE", "101,102")) in client.calls
+
+
 def test_delete_execute_refuses_folder_expunge_without_opt_in() -> None:
     client = FakeImapConnection()
 
@@ -343,6 +360,21 @@ def test_delete_execute_refuses_folder_expunge_without_opt_in() -> None:
         collect_deletion_report(
             client,
             DeletionOptions(mailbox="INBOX", all_messages=True, execute=True, expunge=True),
+        )
+    except Exception as exc:
+        assert "--allow-folder-expunge" in str(exc)
+    else:
+        raise AssertionError("expected unsafe expunge refusal")
+    assert not any(call == "STORE" for call, _ in client.calls)
+
+
+def test_delete_skip_trash_refuses_folder_expunge_without_opt_in() -> None:
+    client = FakeImapConnection()
+
+    try:
+        collect_deletion_report(
+            client,
+            DeletionOptions(mailbox="INBOX", all_messages=True, execute=True, skip_trash=True),
         )
     except Exception as exc:
         assert "--allow-folder-expunge" in str(exc)
@@ -445,6 +477,36 @@ def test_delete_folder_execute_deletes_quoted_mailbox() -> None:
     assert report.mode == "execute"
     assert report.deleted is True
     assert ("delete", ('"Old Projects"',)) in client.calls
+
+
+def test_delete_folder_skip_trash_expunges_before_delete() -> None:
+    client = FakeImapConnection(capabilities=b"IMAP4rev1 UIDPLUS")
+
+    collect_folder_deletion_report(
+        client,
+        FolderDeletionOptions(mailbox="Old Projects", execute=True, skip_trash=True),
+    )
+
+    uid_commands = [args[0] for call, args in client.calls if call == "uid"]
+    calls = [call for call, _ in client.calls]
+    assert uid_commands.index("STORE") < uid_commands.index("EXPUNGE")
+    assert uid_commands.index("EXPUNGE") < calls.index("close")
+    assert calls.index("close") < calls.index("delete")
+
+
+def test_delete_folder_skip_trash_uses_folder_expunge_without_uidplus() -> None:
+    client = FakeImapConnection()
+
+    collect_folder_deletion_report(
+        client,
+        FolderDeletionOptions(mailbox="Archive", execute=True, skip_trash=True),
+    )
+
+    uid_commands = [args[0] for call, args in client.calls if call == "uid"]
+    calls = [call for call, _ in client.calls]
+    assert uid_commands.index("STORE") < calls.index("expunge")
+    assert calls.index("expunge") < calls.index("close")
+    assert calls.index("close") < calls.index("delete")
 
 
 def test_delete_folder_recursive_dry_run_reports_selectable_descendants() -> None:

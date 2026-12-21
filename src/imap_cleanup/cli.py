@@ -137,6 +137,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Permanently remove messages after marking them deleted.",
     )
     delete.add_argument(
+        "--skip-trash",
+        action="store_true",
+        help="Expunge matching messages immediately; requires --execute.",
+    )
+    delete.add_argument(
         "--uid",
         dest="uids",
         type=_positive_int,
@@ -150,7 +155,7 @@ def build_parser() -> argparse.ArgumentParser:
     delete.add_argument(
         "--allow-folder-expunge",
         action="store_true",
-        help="Allow folder-wide EXPUNGE when UID-scoped expunge is unavailable.",
+        help="Allow folder-wide EXPUNGE without UIDPLUS for --expunge or --skip-trash.",
     )
     delete.set_defaults(func=_run_delete)
 
@@ -175,6 +180,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--recursive",
         action="store_true",
         help="Also delete selectable child mailboxes below --mailbox.",
+    )
+    delete_folder.add_argument(
+        "--skip-trash",
+        action="store_true",
+        help="Expunge mailbox messages before deletion; requires --execute.",
     )
     delete_folder.add_argument(
         "--sample-limit",
@@ -226,6 +236,7 @@ def _run_delete(args: argparse.Namespace) -> int:
         execute=bool(args.execute),
         expunge=bool(args.expunge),
         allow_folder_expunge=bool(args.allow_folder_expunge),
+        skip_trash=bool(args.skip_trash),
     )
 
     try:
@@ -246,11 +257,16 @@ def _run_delete_folder(args: argparse.Namespace) -> int:
     if config is None:
         return 2
 
+    if args.skip_trash and not args.execute:
+        print("imap-cleanup: --skip-trash requires --execute", file=sys.stderr)
+        return 2
+
     options = FolderDeletionOptions(
         mailbox=str(args.mailbox),
         execute=bool(args.execute),
         recursive=bool(args.recursive),
         sample_limit=args.sample_limit,
+        skip_trash=bool(args.skip_trash),
     )
 
     try:
@@ -367,8 +383,10 @@ def _validate_delete_args(args: argparse.Namespace) -> str | None:
         and args.larger_than >= args.smaller_than
     ):
         return "--larger-than must be smaller than --smaller-than"
-    if args.allow_folder_expunge and not args.expunge:
-        return "--allow-folder-expunge requires --expunge"
+    if args.allow_folder_expunge and not (args.expunge or args.skip_trash):
+        return "--allow-folder-expunge requires --expunge or --skip-trash"
+    if args.skip_trash and not args.execute:
+        return "--skip-trash requires --execute"
     if args.expunge and not args.execute:
         return "--expunge requires --execute"
     return None

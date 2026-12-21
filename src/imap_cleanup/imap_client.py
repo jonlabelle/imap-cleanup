@@ -75,6 +75,8 @@ class ImapConnection(Protocol):
 
     def expunge(self) -> ImapResponse: ...
 
+    def close(self) -> ImapResponse: ...
+
     def delete(self, mailbox: str) -> ImapResponse: ...
 
 
@@ -101,6 +103,7 @@ class DeletionOptions:
     execute: bool = False
     expunge: bool = False
     allow_folder_expunge: bool = False
+    skip_trash: bool = False
 
 
 @dataclass(frozen=True)
@@ -109,6 +112,7 @@ class FolderDeletionOptions:
     execute: bool = False
     recursive: bool = False
     sample_limit: int = 10
+    skip_trash: bool = False
 
 
 def build_account_report(config: ConnectionConfig) -> AccountReport:
@@ -249,11 +253,11 @@ def collect_deletion_report(client: ImapConnection, options: DeletionOptions) ->
     expunged_messages = 0
     expunge_method: ExpungeMethod = "none"
     if options.execute and affected_uids:
-        if options.expunge:
+        if options.expunge or options.skip_trash:
             _validate_expunge_options(capabilities, options)
         _mark_deleted(client, affected_uids)
         marked_deleted_messages = len(affected_uids)
-        if options.expunge:
+        if options.expunge or options.skip_trash:
             expunged_messages, expunge_method = _expunge_deleted(
                 client,
                 affected_uids,
@@ -311,6 +315,8 @@ def collect_folder_deletion_report(
     if options.execute:
         for mailbox in reversed(mailboxes):
             mailbox_arg = quote_mailbox(mailbox)
+            if options.skip_trash:
+                _empty_mailbox_before_delete(client, mailbox_arg, capabilities)
 
             def delete_command(mailbox_arg: str = mailbox_arg) -> ImapResponse:
                 return client.delete(mailbox_arg)
@@ -542,6 +548,8 @@ def _folder_deletion_size_method(items: list[FolderDeletionItem]) -> FolderDelet
 
 def _folder_deletion_warnings(options: FolderDeletionOptions) -> list[str]:
     warnings = ["Deleting a mailbox removes messages stored in that mailbox."]
+    if options.skip_trash:
+        warnings.append("The email provider may still route expunged messages to Trash.")
     if options.recursive:
         warnings.append("Recursive delete enabled; child mailboxes are deleted before parents.")
     else:
@@ -721,8 +729,10 @@ def _deletion_warnings(
     sizes: dict[int, int],
 ) -> list[str]:
     warnings: list[str] = []
-    if options.expunge and not options.execute:
+    if (options.expunge or options.skip_trash) and not options.execute:
         warnings.append("Dry run only; no messages will be marked deleted or expunged.")
+    if options.skip_trash:
+        warnings.append("The email provider may still route expunged messages to Trash.")
     missing_sizes = len(searched_uids) - len(sizes)
     if missing_sizes > 0:
         warnings.append(f"{missing_sizes:,} searched message(s) did not return RFC822.SIZE.")
@@ -750,16 +760,7 @@ def _expunge_deleted(
     warnings: list[str],
 ) -> tuple[int, ExpungeMethod]:
     if "UIDPLUS" in capabilities:
-        for batch in _uid_batches(uids):
-            uid_set = _uid_set(batch)
-
-            def expunge_command(uid_set: str = uid_set) -> ImapResponse:
-                return client.uid("EXPUNGE", uid_set)
-
-            _call(
-                "UID EXPUNGE",
-                expunge_command,
-            )
+        _uid_expunge(client, uids)
         return len(uids), "uid-expunge"
 
     _validate_expunge_options(capabilities, options)
@@ -770,6 +771,36 @@ def _expunge_deleted(
         "message already marked \\Deleted in the selected mailbox."
     )
     return _count_expunge_responses(data), "folder-expunge"
+
+
+def _uid_expunge(client: ImapConnection, uids: list[int]) -> None:
+    for batch in _uid_batches(uids):
+        uid_set = _uid_set(batch)
+
+        def expunge_command(uid_set: str = uid_set) -> ImapResponse:
+            return client.uid("EXPUNGE", uid_set)
+
+        _call("UID EXPUNGE", expunge_command)
+
+
+def _empty_mailbox_before_delete(
+    client: ImapConnection,
+    mailbox_arg: str,
+    capabilities: set[str],
+) -> None:
+    _call(f"SELECT {mailbox_arg}", lambda: client.select(mailbox_arg))
+    search_data = _call(
+        f"UID SEARCH {mailbox_arg}",
+        lambda: client.uid("SEARCH", None, "ALL"),
+    )
+    uids = parse_uid_search_response(search_data)
+    if uids:
+        _mark_deleted(client, uids)
+        if "UIDPLUS" in capabilities:
+            _uid_expunge(client, uids)
+        else:
+            _call("EXPUNGE", client.expunge)
+    _call("CLOSE", client.close)
 
 
 def _validate_expunge_options(capabilities: set[str], options: DeletionOptions) -> None:

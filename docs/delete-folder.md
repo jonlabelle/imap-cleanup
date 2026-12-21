@@ -46,6 +46,7 @@ dry run  →  execute
 | `--recursive`      | off     | Also delete selectable child mailboxes below `--mailbox`.           |
 | `--sample-limit N` | `10`    | How many message summaries to show in dry-run output.               |
 | `--execute`        | off     | Actually delete the mailbox/folder. Without this, always a dry run. |
+| `--skip-trash`     | off     | Expunge mailbox messages before deletion. Requires `--execute`.     |
 | `--format`         | `table` | Output format: `table` or `json`.                                   |
 
 ## Output fields
@@ -179,6 +180,21 @@ uv run imap-cleanup delete-folder --mailbox "Old Projects" --recursive --execute
 ```
 
 <!-- doc-example:end delete-folder-recursive-execute-command -->
+
+`--skip-trash` expunges messages before deleting each mailbox. The email provider controls
+whether they are routed to Trash.
+
+<!-- doc-example:start delete-folder-skip-trash-command -->
+
+```console
+# Installed binary
+imap-cleanup delete-folder --mailbox "Old Projects" --execute --skip-trash
+
+# Source checkout
+uv run imap-cleanup delete-folder --mailbox "Old Projects" --execute --skip-trash
+```
+
+<!-- doc-example:end delete-folder-skip-trash-command -->
 
 ### JSON output
 
