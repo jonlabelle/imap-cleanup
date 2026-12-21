@@ -324,14 +324,20 @@ def collect_folder_deletion_report(
     warnings = _folder_deletion_warnings(options) + warnings
 
     if options.execute:
+        rights_by_mailbox: dict[str, str] = {}
         if options.skip_trash:
             if any(mailbox.upper() == "INBOX" for mailbox in mailboxes):
                 raise _skip_trash_inbox_error()
-            _require_mailbox_delete_rights(client, mailboxes, capabilities)
+            rights_by_mailbox = _require_skip_trash_rights(client, items, capabilities)
         for mailbox in reversed(mailboxes):
             mailbox_arg = quote_mailbox(mailbox)
             if options.skip_trash:
-                _empty_mailbox_before_delete(client, mailbox_arg, capabilities)
+                _empty_mailbox_before_delete(
+                    client,
+                    mailbox_arg,
+                    capabilities,
+                    rights_by_mailbox.get(mailbox),
+                )
 
             def delete_command(mailbox_arg: str = mailbox_arg) -> ImapResponse:
                 return client.delete(mailbox_arg)
@@ -806,6 +812,7 @@ def _empty_mailbox_before_delete(
     client: ImapConnection,
     mailbox_arg: str,
     capabilities: set[str],
+    rights: str | None = None,
 ) -> None:
     try:
         select_data = _call(f"SELECT {mailbox_arg}", lambda: client.select(mailbox_arg))
@@ -813,6 +820,9 @@ def _empty_mailbox_before_delete(
         if messages is None:
             raise ImapOperationError(f"SELECT {mailbox_arg} did not return a message count")
         if messages:
+            # The mailbox may have received messages since the preflight rights check.
+            if rights is not None and not _can_expunge(rights):
+                raise ImapOperationError(_missing_expunge_rights_message(mailbox_arg))
             _call(
                 "UID STORE +FLAGS.SILENT \\Deleted",
                 lambda: client.uid("STORE", "1:*", "+FLAGS.SILENT", r"(\Deleted)"),
@@ -826,27 +836,46 @@ def _empty_mailbox_before_delete(
         raise ImapOperationError(f"{exc} (while emptying {mailbox_arg})") from exc
 
 
-def _require_mailbox_delete_rights(
+def _require_skip_trash_rights(
     client: ImapConnection,
-    mailboxes: list[str],
+    items: list[FolderDeletionItem],
     capabilities: set[str],
-) -> None:
+) -> dict[str, str]:
+    rights_by_mailbox: dict[str, str] = {}
     if "ACL" not in capabilities:
-        return
-    for mailbox in mailboxes:
-        mailbox_arg = quote_mailbox(mailbox)
+        return rights_by_mailbox
+    for item in items:
+        mailbox_arg = quote_mailbox(item.mailbox)
 
         def rights_command(mailbox_arg: str = mailbox_arg) -> ImapResponse:
             return client.myrights(mailbox_arg)
 
         data = _call(f"MYRIGHTS {mailbox_arg}", rights_command)
         rights = parse_myrights_response(data)
-        # "x" is the RFC 4314 delete-mailbox right; "c" is its RFC 2086 predecessor.
-        if not set(rights) & {"x", "c"}:
+        if rights is None:
+            raise ImapOperationError(f"MYRIGHTS {mailbox_arg} returned an unrecognized response")
+        # Only an explicit "x" (RFC 4314) proves DELETE is allowed; "c" and "d" are ambiguous.
+        if "x" not in rights:
             raise ImapOperationError(
                 f"refusing --skip-trash: no right to delete {mailbox_arg}; "
                 "messages would be emptied but the mailbox would remain"
             )
+        if item.messages and not _can_expunge(rights):
+            raise ImapOperationError(_missing_expunge_rights_message(mailbox_arg))
+        rights_by_mailbox[item.mailbox] = rights
+    return rights_by_mailbox
+
+
+def _can_expunge(rights: str) -> bool:
+    # "d" is the RFC 2086 right that RFC 4314 defines as including "t" and "e".
+    return "d" in rights or ("t" in rights and "e" in rights)
+
+
+def _missing_expunge_rights_message(mailbox_arg: str) -> str:
+    return (
+        f"refusing --skip-trash: no right to mark messages deleted and expunge {mailbox_arg}; "
+        "messages would be left flagged \\Deleted"
+    )
 
 
 def _validate_expunge_options(capabilities: set[str], options: DeletionOptions) -> None:

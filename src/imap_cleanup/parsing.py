@@ -16,6 +16,8 @@ RawImapData = _RawPart | tuple[_RawPart, _RawPart] | list[Any] | None
 
 _FETCH_SIZE_RE = re.compile(r"\bRFC822\.SIZE\s+(\d+)\b", re.IGNORECASE)
 _FETCH_UID_RE = re.compile(r"\bUID\s+(\d+)\b", re.IGNORECASE)
+_LITERAL_MARKER_RE = re.compile(r"\{\d+\+?\}\s*$")
+_RIGHTS_RE = re.compile(r"[a-z0-9]*")
 
 
 @dataclass(frozen=True)
@@ -75,12 +77,21 @@ def parse_select_count(data: Iterable[RawImapData]) -> int | None:
     return None
 
 
-def parse_myrights_response(data: Iterable[RawImapData]) -> str:
-    for line in iter_response_text(data):
-        parts = line.split()
-        if parts:
-            return parts[-1]
-    return ""
+def parse_myrights_response(data: Iterable[RawImapData]) -> str | None:
+    tokens: list[str] = []
+    for item in data:
+        if isinstance(item, tuple):
+            # imaplib splits a literal into (text before it, literal bytes).
+            head, *literals = [_decode_response_part(part) for part in item]
+            tokens.extend(tokenize_imap(_LITERAL_MARKER_RE.sub("", head)))
+            tokens.extend(literals)
+        elif isinstance(item, (bytes, bytearray, memoryview)):
+            tokens.extend(tokenize_imap(_decode_response_part(item)))
+    if tokens and tokens[0].upper() == "MYRIGHTS":
+        tokens = tokens[1:]
+    if len(tokens) != 2 or not _RIGHTS_RE.fullmatch(tokens[1]):
+        return None
+    return tokens[1]
 
 
 def parse_fetch_sizes(data: Iterable[RawImapData]) -> list[int]:

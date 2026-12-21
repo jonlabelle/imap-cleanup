@@ -68,9 +68,18 @@ def test_parse_status_response_extracts_messages_and_size() -> None:
     assert values["SIZE"] == 987654321
 
 
-def test_parse_myrights_response_returns_rights_token() -> None:
+def test_parse_myrights_response_handles_quoted_and_literal_fields() -> None:
     assert parse_myrights_response([b'"Shared/Old Mail" lrswipkxtecda']) == "lrswipkxtecda"
-    assert parse_myrights_response([]) == ""
+    assert parse_myrights_response([(b"{13}", b"Shared/Old Mail"), b" lrswx"]) == "lrswx"
+    assert parse_myrights_response([(b"Shared {5}", b"lrswx")]) == "lrswx"
+    assert parse_myrights_response([(b"{13}", b"Shared/Old Mail"), b' ""']) == ""
+
+
+def test_parse_myrights_response_rejects_missing_or_malformed_rights() -> None:
+    assert parse_myrights_response([]) is None
+    assert parse_myrights_response([b"Shared"]) is None
+    assert parse_myrights_response([(b"{13}", b"Shared/Old Mail")]) is None
+    assert parse_myrights_response([b"Old Mail lrswx"]) is None
 
 
 def test_parse_select_count_reads_first_numeric_token() -> None:
