@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.21.0](https://github.com/jonlabelle/imap-cleanup/compare/v1.20.2...v1.21.0) (2026-12-21)
+
+### Features
+
+* **docs:** remove unnecessary uv run command examples ([ea13e1c](https://github.com/jonlabelle/imap-cleanup/commit/ea13e1c0a1fe9a58e53d0e9a7b199388e66ff664))
+
 ## [1.20.2](https://github.com/jonlabelle/imap-cleanup/compare/v1.20.1...v1.20.2) (2026-12-21)
 
 ### Dependencies
