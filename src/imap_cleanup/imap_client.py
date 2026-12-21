@@ -75,7 +75,8 @@ class ImapConnection(Protocol):
 
     def expunge(self) -> ImapResponse: ...
 
-    def close(self) -> ImapResponse: ...
+    def close(self) -> ImapResponse:
+        """Close the selected mailbox and expunge any messages still marked for deletion."""
 
     def delete(self, mailbox: str) -> ImapResponse: ...
 
