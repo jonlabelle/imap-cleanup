@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.20.2](https://github.com/jonlabelle/imap-cleanup/compare/v1.20.1...v1.20.2) (2026-12-21)
+
+### Dependencies
+
+* **deps-uv:** update uv-build requirement from <0.14.0,>=0.12.0 to >=0.12.0,<0.15.0 ([#20](https://github.com/jonlabelle/imap-cleanup/issues/20)) ([ab7b9d5](https://github.com/jonlabelle/imap-cleanup/commit/ab7b9d5513aa363645641820d88a21d8562e1171))
+
 ## [1.20.1](https://github.com/jonlabelle/imap-cleanup/compare/v1.20.0...v1.20.1) (2026-12-21)
 
 ### Dependencies
