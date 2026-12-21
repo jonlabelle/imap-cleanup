@@ -95,6 +95,8 @@ Examples: `500B`, `25MiB`, `1.5GiB`, `500MB`
 
 ## Examples
 
+> From a source checkout, prefix `imap-cleanup` with `uv run`.
+
 The output shown below is representative. Mailbox names, counts, UIDs, sizes, and message
 metadata depend on your IMAP server and account.
 
@@ -106,11 +108,7 @@ Includes a sample of affected message headers:
 <!-- doc-example:start delete-dry-run -->
 
 ```console
-# Installed binary
 $ imap-cleanup delete --mailbox Archive --before 2025-01-01
-
-# Source checkout
-$ uv run imap-cleanup delete --mailbox Archive --before 2025-01-01
 
 # Output
 Mailbox              Archive
@@ -142,11 +140,7 @@ To show more message summaries:
 <!-- doc-example:start delete-sample-limit-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Archive --before 2025-01-01 --sample-limit 50
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Archive --before 2025-01-01 --sample-limit 50
 ```
 
 <!-- doc-example:end delete-sample-limit-command -->
@@ -158,11 +152,7 @@ Messages in `Archive` received more than 365 days ago:
 <!-- doc-example:start delete-older-than-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Archive --older-than 365
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Archive --older-than 365
 ```
 
 <!-- doc-example:end delete-older-than-command -->
@@ -174,11 +164,7 @@ Messages in `Sent` larger than 25 MiB:
 <!-- doc-example:start delete-larger-than-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Sent --larger-than 25MiB
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Sent --larger-than 25MiB
 ```
 
 <!-- doc-example:end delete-larger-than-command -->
@@ -190,11 +176,7 @@ Messages in `Archive` smaller than 100 KiB:
 <!-- doc-example:start delete-smaller-than-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Archive --smaller-than 100KiB
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Archive --smaller-than 100KiB
 ```
 
 <!-- doc-example:end delete-smaller-than-command -->
@@ -206,11 +188,7 @@ Messages in `Archive` older than January 1, 2025, and larger than 10 MiB:
 <!-- doc-example:start delete-before-larger-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Archive --before 2025-01-01 --larger-than 10MiB
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Archive --before 2025-01-01 --larger-than 10MiB
 ```
 
 <!-- doc-example:end delete-before-larger-command -->
@@ -222,11 +200,7 @@ Messages in `Archive` received between January 1, 2020, and January 1, 2023:
 <!-- doc-example:start delete-date-range-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Archive --since 2020-01-01 --before 2023-01-01
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Archive --since 2020-01-01 --before 2023-01-01
 ```
 
 <!-- doc-example:end delete-date-range-command -->
@@ -238,11 +212,7 @@ Match all messages in `Trash` larger than 1 MiB:
 <!-- doc-example:start delete-all-larger-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Trash --all --larger-than 1MiB
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Trash --all --larger-than 1MiB
 ```
 
 <!-- doc-example:end delete-all-larger-command -->
@@ -256,11 +226,7 @@ Mark at most 100 messages even if more match:
 <!-- doc-example:start delete-limit-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Archive --before 2025-01-01 --limit 100
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Archive --before 2025-01-01 --limit 100
 ```
 
 <!-- doc-example:end delete-limit-command -->
@@ -272,11 +238,7 @@ Add `--execute` to actually mark matched messages `\Deleted`:
 <!-- doc-example:start delete-execute-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Archive --before 2025-01-01 --execute
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Archive --before 2025-01-01 --execute
 ```
 
 <!-- doc-example:end delete-execute-command -->
@@ -289,11 +251,7 @@ UIDPLUS:
 <!-- doc-example:start delete-expunge-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Archive --before 2025-01-01 --execute --expunge
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Archive --before 2025-01-01 --execute --expunge
 ```
 
 <!-- doc-example:end delete-expunge-command -->
@@ -305,11 +263,7 @@ and `e` rights, or the command stops before marking any message.
 <!-- doc-example:start delete-skip-trash-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Archive --before 2025-01-01 --execute --skip-trash
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Archive --before 2025-01-01 --execute --skip-trash
 ```
 
 <!-- doc-example:end delete-skip-trash-command -->
@@ -323,11 +277,7 @@ ones from the current run:
 <!-- doc-example:start delete-folder-expunge-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Archive --before 2025-01-01 --execute --expunge --allow-folder-expunge
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Archive --before 2025-01-01 --execute --expunge --allow-folder-expunge
 ```
 
 <!-- doc-example:end delete-folder-expunge-command -->
@@ -337,11 +287,7 @@ uv run imap-cleanup delete --mailbox Archive --before 2025-01-01 --execute --exp
 <!-- doc-example:start delete-json-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Archive --before 2025-01-01 --format json
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Archive --before 2025-01-01 --format json
 ```
 
 <!-- doc-example:end delete-json-command -->
@@ -379,11 +325,7 @@ Dry run — preview one or more messages by UID:
 <!-- doc-example:start delete-uid-dry-run -->
 
 ```console
-# Installed binary
 $ imap-cleanup delete --mailbox Archive --uid 12044 --uid 12087
-
-# Source checkout
-$ uv run imap-cleanup delete --mailbox Archive --uid 12044 --uid 12087
 
 # Output
 Mailbox              Archive
@@ -415,11 +357,7 @@ Mark them deleted:
 <!-- doc-example:start delete-uid-execute-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Archive --uid 12044 --uid 12087 --execute
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Archive --uid 12044 --uid 12087 --execute
 ```
 
 <!-- doc-example:end delete-uid-execute-command -->
@@ -429,11 +367,7 @@ Mark deleted and expunge in one run:
 <!-- doc-example:start delete-uid-expunge-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Archive --uid 12044 --uid 12087 --execute --expunge
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Archive --uid 12044 --uid 12087 --execute --expunge
 ```
 
 <!-- doc-example:end delete-uid-expunge-command -->
@@ -443,11 +377,7 @@ UID-targeted JSON output:
 <!-- doc-example:start delete-uid-json-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete --mailbox Archive --uid 12044 --uid 12087 --format json
-
-# Source checkout
-uv run imap-cleanup delete --mailbox Archive --uid 12044 --uid 12087 --format json
 ```
 
 <!-- doc-example:end delete-uid-json-command -->

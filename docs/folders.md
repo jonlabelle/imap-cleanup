@@ -15,25 +15,19 @@ The `folders` command connects to your account and lists every selectable mailbo
 <!-- doc-example:start folders-command -->
 
 ```console
-# Installed binary
 imap-cleanup folders
-
-# Source checkout
-uv run imap-cleanup folders
 ```
 
 <!-- doc-example:end folders-command -->
+
+> From a source checkout, prefix `imap-cleanup` with `uv run`.
 
 ## Output
 
 <!-- doc-example:start folders-table -->
 
 ```console
-# Installed binary
 $ imap-cleanup folders
-
-# Source checkout
-$ uv run imap-cleanup folders
 
 # Output
 Quota root "": STORAGE 4.6 GiB / 15.0 GiB
@@ -65,11 +59,7 @@ If the server supports the `QUOTA` extension, a quota usage line appears above t
 <!-- doc-example:start folders-json-command -->
 
 ```console
-# Installed binary
 imap-cleanup folders --format json
-
-# Source checkout
-uv run imap-cleanup folders --format json
 ```
 
 <!-- doc-example:end folders-json-command -->
@@ -86,11 +76,7 @@ capabilities depend on your IMAP server and account.
 <!-- doc-example:start folders-table -->
 
 ```console
-# Installed binary
 $ imap-cleanup folders
-
-# Source checkout
-$ uv run imap-cleanup folders
 
 # Output
 Quota root "": STORAGE 4.6 GiB / 15.0 GiB
@@ -115,11 +101,7 @@ Caveats:
 <!-- doc-example:start folders-json-command -->
 
 ```console
-# Installed binary
 imap-cleanup folders --format json
-
-# Source checkout
-uv run imap-cleanup folders --format json
 ```
 
 <!-- doc-example:end folders-json-command -->

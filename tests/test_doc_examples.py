@@ -111,9 +111,10 @@ def test_generated_doc_examples_include_uid_delete_table_and_json() -> None:
     examples = render_doc_examples._generated_examples()
 
     table = examples["delete-uid-dry-run"]
-    assert "$ imap-cleanup delete --mailbox Archive --uid 12044 --uid 12087" in table
-    assert "$ uv run imap-cleanup delete --mailbox Archive --uid 12044 --uid 12087" in table
-    assert "# Output\nMailbox              Archive" in table
+    assert table.startswith(
+        "```console\n$ imap-cleanup delete --mailbox Archive --uid 12044 --uid 12087\n\n"
+        "# Output\nMailbox              Archive"
+    )
     assert "Criteria             UID 12044,12087" in table
     assert "UID sample           12044, 12087" in table
     assert "Pass --execute to mark these messages \\Deleted." in table
@@ -131,14 +132,13 @@ def test_generated_doc_examples_include_uid_delete_table_and_json() -> None:
     assert [message["uid"] for message in payload["sample_messages"]] == [12044, 12087]
 
 
-def test_generated_doc_command_blocks_include_binary_and_source_invocations() -> None:
+def test_generated_doc_command_blocks_show_one_command() -> None:
     render_doc_examples = _load_render_doc_examples()
     examples = render_doc_examples._generated_examples()
 
     command = examples["delete-folder-command"]
 
-    assert 'imap-cleanup delete-folder --mailbox "Old Projects"' in command
-    assert 'uv run imap-cleanup delete-folder --mailbox "Old Projects"' in command
+    assert command == '```console\nimap-cleanup delete-folder --mailbox "Old Projects"\n```'
 
 
 def _load_render_doc_examples() -> Any:

@@ -50,6 +50,8 @@ cd imap-cleanup
 uv sync --dev
 ```
 
+From a source checkout, prefix `imap-cleanup` with `uv run`.
+
 ## Quick start
 
 List all mailboxes sorted by size:
@@ -57,11 +59,7 @@ List all mailboxes sorted by size:
 <!-- doc-example:start folders-command -->
 
 ```console
-# Installed binary
 imap-cleanup folders
-
-# Source checkout
-uv run imap-cleanup folders
 ```
 
 <!-- doc-example:end folders-command -->
@@ -73,11 +71,7 @@ Representative output:
 <!-- doc-example:start folders-table -->
 
 ```console
-# Installed binary
 $ imap-cleanup folders
-
-# Source checkout
-$ uv run imap-cleanup folders
 
 # Output
 Quota root "": STORAGE 4.6 GiB / 15.0 GiB

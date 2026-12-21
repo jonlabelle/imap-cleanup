@@ -44,8 +44,6 @@ DOC_PATHS = (
 )
 START_RE = re.compile(r"<!-- doc-example:start ([a-z0-9-]+) -->")
 END_RE = re.compile(r"<!-- doc-example:end ([a-z0-9-]+) -->")
-BINARY_COMMAND_PREFIX = ("imap-cleanup",)
-SOURCE_COMMAND_PREFIX = ("uv", "run", "imap-cleanup")
 
 
 class DocCommand:
@@ -634,24 +632,15 @@ def _delete_folder_json_report() -> FolderDeletionReport:
 
 
 def _command_example(command: DocCommand) -> str:
-    return _fenced("console", _command_lines(command, prompt=False))
+    return _fenced("console", _command_line(command))
 
 
 def _console_example(command: DocCommand, output: str) -> str:
-    return _fenced("console", f"{_command_lines(command, prompt=True)}\n\n# Output\n{output}")
+    return _fenced("console", f"$ {_command_line(command)}\n\n# Output\n{output}")
 
 
-def _command_lines(command: DocCommand, *, prompt: bool) -> str:
-    prompt_prefix = "$ " if prompt else ""
-    binary = _join_command((*BINARY_COMMAND_PREFIX, *command.args))
-    source = _join_command((*SOURCE_COMMAND_PREFIX, *command.args))
-    return (
-        f"# Installed binary\n{prompt_prefix}{binary}\n\n# Source checkout\n{prompt_prefix}{source}"
-    )
-
-
-def _join_command(parts: Sequence[str]) -> str:
-    return " ".join(_quote_command_part(part) for part in parts)
+def _command_line(command: DocCommand) -> str:
+    return " ".join(_quote_command_part(part) for part in ("imap-cleanup", *command.args))
 
 
 def _quote_command_part(part: str) -> str:

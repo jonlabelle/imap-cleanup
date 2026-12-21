@@ -15,14 +15,12 @@ The `delete-folder` command deletes an IMAP mailbox/folder and the messages stor
 <!-- doc-example:start delete-folder-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete-folder --mailbox "Old Projects"
-
-# Source checkout
-uv run imap-cleanup delete-folder --mailbox "Old Projects"
 ```
 
 <!-- doc-example:end delete-folder-command -->
+
+> From a source checkout, prefix `imap-cleanup` with `uv run`.
 
 Use `delete-folder` when you want the folder itself removed. Use [`delete`](delete.md) when you want to keep the folder but mark selected messages `\Deleted`.
 
@@ -76,11 +74,7 @@ Check the message count before deleting the folder itself:
 <!-- doc-example:start delete-folder-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete-folder --mailbox "Old Projects"
-
-# Source checkout
-uv run imap-cleanup delete-folder --mailbox "Old Projects"
 ```
 
 <!-- doc-example:end delete-folder-command -->
@@ -92,11 +86,7 @@ Delete the folder and the messages stored in that folder:
 <!-- doc-example:start delete-folder-execute-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete-folder --mailbox "Old Projects" --execute
-
-# Source checkout
-uv run imap-cleanup delete-folder --mailbox "Old Projects" --execute
 ```
 
 <!-- doc-example:end delete-folder-execute-command -->
@@ -109,11 +99,7 @@ anything:
 <!-- doc-example:start delete-folder-recursive -->
 
 ```console
-# Installed binary
 $ imap-cleanup delete-folder --mailbox "Old Projects" --recursive --sample-limit 3
-
-# Source checkout
-$ uv run imap-cleanup delete-folder --mailbox "Old Projects" --recursive --sample-limit 3
 
 # Output
 Mailbox             Old Projects
@@ -156,11 +142,7 @@ Fetch a wider sample when the folder tree is large:
 <!-- doc-example:start delete-folder-recursive-sample-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete-folder --mailbox "Old Projects" --recursive --sample-limit 25
-
-# Source checkout
-uv run imap-cleanup delete-folder --mailbox "Old Projects" --recursive --sample-limit 25
 ```
 
 <!-- doc-example:end delete-folder-recursive-sample-command -->
@@ -172,11 +154,7 @@ Delete child folders first, then the parent folder:
 <!-- doc-example:start delete-folder-recursive-execute-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete-folder --mailbox "Old Projects" --recursive --execute
-
-# Source checkout
-uv run imap-cleanup delete-folder --mailbox "Old Projects" --recursive --execute
 ```
 
 <!-- doc-example:end delete-folder-recursive-execute-command -->
@@ -190,11 +168,7 @@ the mailbox that failed.
 <!-- doc-example:start delete-folder-skip-trash-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete-folder --mailbox "Old Projects" --execute --skip-trash
-
-# Source checkout
-uv run imap-cleanup delete-folder --mailbox "Old Projects" --execute --skip-trash
 ```
 
 <!-- doc-example:end delete-folder-skip-trash-command -->
@@ -204,11 +178,7 @@ uv run imap-cleanup delete-folder --mailbox "Old Projects" --execute --skip-tras
 <!-- doc-example:start delete-folder-json-command -->
 
 ```console
-# Installed binary
 imap-cleanup delete-folder --mailbox "Old Projects" --format json
-
-# Source checkout
-uv run imap-cleanup delete-folder --mailbox "Old Projects" --format json
 ```
 
 <!-- doc-example:end delete-folder-json-command -->
