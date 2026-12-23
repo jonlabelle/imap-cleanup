@@ -5,6 +5,9 @@ name: codeql
 on:
   workflow_call:
   workflow_dispatch:
+  schedule:
+    - cron: "22 3 * * 2"
+      timezone: "America/New_York"
 
 permissions:
   actions: read
@@ -46,4 +49,4 @@ jobs:
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@main
         with:
-          category: '/language:${{matrix.language}}'
+          category: "/language:${{matrix.language}}"
